@@ -88,6 +88,25 @@ button:active{transform:translateY(0)}
 .note{color:#e5f5ff;font-size:14px}
 .mode-grid{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:16px 0}
 
+.history-box{
+ margin-top:18px;padding:14px;
+ background:#00000026;border:1px solid #ffffff26;
+ border-radius:16px;text-align:left;
+}
+.history-header{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:8px;flex-wrap:wrap;margin-bottom:10px;
+}
+.history-header h3{margin:0;font-size:17px}
+.history-list{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto}
+.history-item{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:10px;flex-wrap:wrap;
+ background:#ffffff14;padding:8px 12px;border-radius:10px;font-size:14px;
+}
+.badge-win{color:#7ef2b0;font-weight:bold}
+.badge-lose{color:#ff9c9c;font-weight:bold}
+
 @media(max-width:560px){
  body{padding:8px}
  .panel{padding:14px 10px;margin:8px auto;border-radius:18px}
@@ -113,6 +132,7 @@ button:active{transform:translateY(0)}
  <br>
  <button class="secondary" id="musicBtn" onclick="toggleMute()">🔊 เสียงเพลง: เปิด</button>
  <p class="note">ผลงานเกมของกลุ่มเต่าง่อย • รองรับทั้งมือถือและคอมพิวเตอร์</p>
+ <div class="history-box" data-history-container></div>
 </section>
 
 <section class="panel" id="modes">
@@ -124,6 +144,7 @@ button:active{transform:translateY(0)}
   <button class="hard" onclick="startGame(15,'HARD')">HARD (ยาก)<br><small>15 คู่ • 30 ใบ</small></button>
  </div>
  <button class="secondary" onclick="goHome()">กลับหน้าปก</button>
+ <div class="history-box" data-history-container></div>
 </section>
 
 <section class="panel" id="game">
@@ -145,9 +166,12 @@ button:active{transform:translateY(0)}
  <p id="resultText" style="font-size:19px"></p>
  <button class="start" onclick="goModes()">เล่นอีกครั้ง</button>
  <button class="secondary" onclick="goHome()">กลับหน้าปก</button>
+ <div class="history-box" data-history-container></div>
 </section>
 
 <script>
+const ANIMAL_FOLDER = "animal";
+
 const animalFiles = [
  "01_buffalo_sunglasses.png",
  "02_dog_pointing.png",
@@ -181,10 +205,16 @@ const animalFiles = [
  "30_leopard_roar.png"
 ];
 
+function getAnimalPath(filename) {
+ const cleanName = filename.replace(/^\/?animal\//i, "");
+ return `${ANIMAL_FOLDER}/${cleanName}`;
+}
+
 const cleanedImageCache = {};
 
 function getCleanedCardImage(filename) {
- if (cleanedImageCache[filename]) return Promise.resolve(cleanedImageCache[filename]);
+ const filePath = getAnimalPath(filename);
+ if (cleanedImageCache[filePath]) return Promise.resolve(cleanedImageCache[filePath]);
  return new Promise((resolve) => {
   const img = new Image();
   img.crossOrigin = "anonymous";
@@ -274,14 +304,14 @@ function getCleanedCardImage(filename) {
 
     ctx.putImageData(imgData, 0, 0);
     const url = canvas.toDataURL("image/png");
-    cleanedImageCache[filename] = url;
+    cleanedImageCache[filePath] = url;
     resolve(url);
    } catch (e) {
-    resolve(filename);
+    resolve(filePath);
    }
   };
-  img.onerror = () => resolve(filename);
-  img.src = filename;
+  img.onerror = () => resolve(filePath);
+  img.src = filePath;
  });
 }
 
@@ -289,15 +319,70 @@ let isMuted = false;
 let timer = null;
 let timeLeft = 180;
 let totalPairs = 6;
+let currentModeName = "EASY";
 let matchedPairs = 0;
 let score = 0;
 let flippedCards = [];
 let lockBoard = false;
+let audioCtx = null;
 
 const bgmHome = document.getElementById("bgmHome");
 const bgmGame = document.getElementById("bgmGame");
 bgmHome.volume = 0.35;
 bgmGame.volume = 0.35;
+
+function getAudioContext() {
+ if (isMuted) return null;
+ const Ctx = window.AudioContext || window.webkitAudioContext;
+ if (!Ctx) return null;
+ if (!audioCtx) audioCtx = new Ctx();
+ if (audioCtx.state === "suspended") {
+  audioCtx.resume().catch(() => {});
+ }
+ return audioCtx;
+}
+
+function playTone(freq, duration, type = "sine", delay = 0, gainPeak = 0.14) {
+ const ctx = getAudioContext();
+ if (!ctx) return;
+ const startTime = ctx.currentTime + delay;
+ const osc = ctx.createOscillator();
+ const gain = ctx.createGain();
+ osc.type = type;
+ osc.frequency.setValueAtTime(freq, startTime);
+ gain.gain.setValueAtTime(0.001, startTime);
+ gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.015);
+ gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+ osc.connect(gain);
+ gain.connect(ctx.destination);
+ osc.start(startTime);
+ osc.stop(startTime + duration + 0.02);
+}
+
+function playFlipSfx() {
+ playTone(520, 0.08, "triangle", 0, 0.12);
+}
+
+function playMatchSfx() {
+ playTone(587.33, 0.12, "triangle", 0, 0.15);
+ playTone(783.99, 0.18, "triangle", 0.1, 0.16);
+}
+
+function playWrongSfx() {
+ playTone(240, 0.14, "sawtooth", 0, 0.11);
+ playTone(180, 0.2, "sawtooth", 0.12, 0.11);
+}
+
+function playEndSfx(isWin) {
+ if (isWin) {
+  playTone(523.25, 0.13, "triangle", 0, 0.15);
+  playTone(659.25, 0.13, "triangle", 0.12, 0.15);
+  playTone(783.99, 0.24, "triangle", 0.24, 0.16);
+ } else {
+  playTone(330, 0.18, "sine", 0, 0.13);
+  playTone(261.63, 0.28, "sine", 0.18, 0.13);
+ }
+}
 
 function speakThai(wordsList) {
  if (isMuted || !("speechSynthesis" in window)) return;
@@ -317,10 +402,12 @@ function speakThai(wordsList) {
 }
 
 function playCorrectVoice() {
+ playMatchSfx();
  speakThai(["เยี่ยม!", "เยี่ยมมาก!", "เก่งเกิน!", "สุดยอดไปเลย!", "ถูกต้องนะค้าบ!"]);
 }
 
 function playWrongVoice() {
+ playWrongSfx();
  speakThai(["กากว่ะ!", "ได้หรอ!", "มั่วป่ะเนี่ย!", "เอาใหม่ดิ๊!", "ยังไม่ถูกนะ!"]);
 }
 
@@ -328,6 +415,7 @@ function showSection(id) {
  ["home", "modes", "game", "result"].forEach(sec => {
   document.getElementById(sec).style.display = (sec === id) ? "block" : "none";
  });
+ renderHistory();
 }
 
 function updateMusicButtons() {
@@ -362,6 +450,8 @@ function goHome() {
 }
 
 function showModes() {
+ getAudioContext();
+ playFlipSfx();
  playBgm(bgmHome);
  showSection("modes");
 }
@@ -373,7 +463,10 @@ function goModes() {
 }
 
 function startGame(pairs, modeName) {
+ getAudioContext();
+ playFlipSfx();
  totalPairs = pairs;
+ currentModeName = modeName;
  matchedPairs = 0;
  score = 0;
  timeLeft = 180;
@@ -408,7 +501,10 @@ function buildBoard() {
   card.dataset.animal = file;
   card.innerHTML = `<span class="back-icon">🐢</span><img alt="สัตว์สุดกวน">`;
   const imgEl = card.querySelector("img");
-  getCleanedCardImage(file).then(cleanSrc => { imgEl.src = cleanSrc; });
+  getCleanedCardImage(file).then(cleanSrc => {
+   imgEl.src = cleanSrc;
+   imgEl.onerror = () => { imgEl.src = getAnimalPath(file); };
+  });
   card.addEventListener("click", () => flipCard(card));
   cardsContainer.appendChild(card);
  });
@@ -417,6 +513,8 @@ function buildBoard() {
 function flipCard(card) {
  if (lockBoard || card.classList.contains("open") || card.classList.contains("done")) return;
 
+ getAudioContext();
+ playFlipSfx();
  card.classList.add("open");
  flippedCards.push(card);
 
@@ -478,12 +576,92 @@ function updateTimeDisplay() {
  document.getElementById("time").textContent = `${m}:${s}`;
 }
 
+const HISTORY_KEY = "turtle_card_game_history_v1";
+
+function loadHistory() {
+ try {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  const parsed = raw ? JSON.parse(raw) : [];
+  return Array.isArray(parsed) ? parsed : [];
+ } catch (e) {
+  return [];
+ }
+}
+
+function saveHistoryEntry(entry) {
+ const list = loadHistory();
+ list.unshift(entry);
+ try {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
+ } catch (e) {}
+}
+
+function clearHistory() {
+ try {
+  localStorage.removeItem(HISTORY_KEY);
+ } catch (e) {}
+ renderHistory();
+}
+
+function renderHistory() {
+ const list = loadHistory();
+ const containers = document.querySelectorAll("[data-history-container]");
+ containers.forEach(box => {
+  if (!list.length) {
+   box.innerHTML = `
+    <div class="history-header">
+     <h3>📜 ประวัติการเล่น</h3>
+    </div>
+    <p class="note" style="margin:0">ยังไม่มีประวัติการเล่น ลองเล่นให้จบสักรอบดูครับ</p>
+   `;
+   return;
+  }
+
+  const rowsHtml = list.map(item => {
+   const statusClass = item.isWin ? "badge-win" : "badge-lose";
+   const statusText = item.isWin ? "ชนะ" : "หมดเวลา";
+   return `
+    <div class="history-item">
+     <div>
+      <span class="${statusClass}">[${statusText}]</span>
+      <b>${item.mode}</b> • จับคู่ได้ ${item.matched}/${item.total} คู่
+     </div>
+     <div>
+      <b>${item.score} คะแนน</b> • <span class="note">${item.dateText}</span>
+     </div>
+    </div>
+   `;
+  }).join("");
+
+  box.innerHTML = `
+   <div class="history-header">
+    <h3>📜 ประวัติการเล่น (${list.length} รอบล่าสุด)</h3>
+    <button type="button" class="secondary" style="margin:0;padding:6px 12px;font-size:13px" onclick="clearHistory()">ล้างประวัติ</button>
+   </div>
+   <div class="history-list">${rowsHtml}</div>
+  `;
+ });
+}
+
 function endGame(isWin) {
  clearInterval(timer);
- showSection("result");
+ playEndSfx(isWin);
  const bonus = isWin ? timeLeft * 5 : 0;
  const finalScore = score + bonus;
+ const nowText = new Date().toLocaleString("th-TH", {
+  day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+ });
 
+ saveHistoryEntry({
+  mode: currentModeName,
+  isWin,
+  matched: matchedPairs,
+  total: totalPairs,
+  score: finalScore,
+  dateText: nowText
+ });
+
+ showSection("result");
  if (isWin) {
   document.getElementById("resultTitle").textContent = "🎉 ยินดีด้วย ชนะแล้ว! 🎉";
   document.getElementById("resultText").innerHTML = `จับคู่ครบทั้งหมด ${totalPairs} คู่!<br>โบนัสเวลา: +${bonus} คะแนน<br><b>คะแนนรวม: ${finalScore} คะแนน</b>`;
@@ -492,6 +670,8 @@ function endGame(isWin) {
   document.getElementById("resultText").innerHTML = `จับคู่ได้ ${matchedPairs}/${totalPairs} คู่<br><b>คะแนนที่ได้: ${finalScore} คะแนน</b>`;
  }
 }
+
+renderHistory();
 </script>
 </body>
 </html>

@@ -207,6 +207,32 @@ const animalFiles = [
  "30_leopard_roar.png"
 ];
 
+const CORRECT_TEASE_LINES = [
+ "เทพจัด!",
+ "เก่งเว่อร์!",
+ "แม่นมาก!",
+ "ถูกอีกแล้ว!",
+ "สุดยอด!",
+ "เซียนแล้ว!",
+ "โห! แม่นจัง!",
+ "โคตรเก่ง!",
+ "เยี่ยมเลย!",
+ "ไม่ธรรมดา!"
+];
+
+const WRONG_TEASE_LINES = [
+ "กากนะ!",
+ "กากเกิน!",
+ "ผิดอีกแล้ว!",
+ "โอ๊ย! ดูดี ๆ!",
+ "มั่วแล้ว!",
+ "พลาดแล้ว!",
+ "อ้าว! ผิดเหรอ!",
+ "ตั้งสติ!",
+ "เอาใหม่!",
+ "ไม่ใช่นะ!"
+];
+
 const imageStatusCache = {};
 
 function getAnimalSrc(filename) {
@@ -247,7 +273,7 @@ let bgmDuckTimer = null;
 let cachedThaiVoice = null;
 
 const BGM_NORMAL_VOL = 0.35;
-const BGM_DUCK_VOL = 0.04;
+const BGM_DUCK_VOL = 0.03;
 
 const bgmHome = document.getElementById("bgmHome");
 const bgmGame = document.getElementById("bgmGame");
@@ -290,7 +316,7 @@ function getAudioContext() {
  return audioCtx;
 }
 
-function duckBgmBriefly(ms = 1100) {
+function duckBgmBriefly(ms = 1300) {
  if (isMuted) return;
  clearTimeout(bgmDuckTimer);
  bgmHome.volume = BGM_DUCK_VOL;
@@ -301,11 +327,11 @@ function duckBgmBriefly(ms = 1100) {
  }, ms);
 }
 
-function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.09, cutoffHz = 820) {
+function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.085, cutoffHz = 780) {
  const ctx = getAudioContext();
  if (!ctx) return;
 
- const dur = Math.max(0.04, Math.min(0.6, Number(duration) || 0.12));
+ const dur = Math.max(0.04, Math.min(0.55, Number(duration) || 0.12));
  const t0 = ctx.currentTime + Math.max(0, Number(delay) || 0);
  const t1 = t0 + dur;
 
@@ -314,8 +340,8 @@ function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.09, 
  const gain = ctx.createGain();
 
  osc.type = "sine";
- const fStart = Math.max(110, Math.min(680, startFreq));
- const fEnd = Math.max(110, Math.min(680, endFreq != null ? endFreq : fStart));
+ const fStart = Math.max(115, Math.min(650, startFreq));
+ const fEnd = Math.max(115, Math.min(650, endFreq != null ? endFreq : fStart));
 
  osc.frequency.setValueAtTime(fStart, t0);
  if (fEnd !== fStart) {
@@ -323,10 +349,10 @@ function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.09, 
  }
 
  filter.type = "lowpass";
- filter.frequency.setValueAtTime(Math.max(300, Math.min(1200, cutoffHz)), t0);
- filter.Q.setValueAtTime(0.7, t0);
+ filter.frequency.setValueAtTime(Math.max(300, Math.min(1100, cutoffHz)), t0);
+ filter.Q.setValueAtTime(0.6, t0);
 
- const safePeak = Math.max(0.01, Math.min(0.14, peakGain));
+ const safePeak = Math.max(0.01, Math.min(0.12, peakGain));
  const attackEnd = t0 + Math.min(0.025, dur * 0.25);
 
  gain.gain.setValueAtTime(0, t0);
@@ -342,25 +368,25 @@ function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.09, 
 }
 
 function playFlipSfx() {
- playSoftTone(360, 460, 0.07, 0, 0.07, 750);
+ playSoftTone(360, 450, 0.07, 0, 0.065, 720);
 }
 
 function playMatchSfx() {
- playSoftTone(392, 392, 0.08, 0, 0.08, 800);
- playSoftTone(493.88, 493.88, 0.08, 0.08, 0.08, 850);
- playSoftTone(587.33, 620, 0.12, 0.16, 0.09, 900);
+ playSoftTone(392, 392, 0.08, 0, 0.075, 780);
+ playSoftTone(493.88, 493.88, 0.08, 0.08, 0.075, 820);
+ playSoftTone(587.33, 620, 0.11, 0.16, 0.08, 860);
 }
 
 function playWrongSfx() {
- playSoftTone(320, 410, 0.1, 0, 0.08, 700);
- playSoftTone(380, 175, 0.2, 0.11, 0.09, 620);
+ playSoftTone(310, 230, 0.1, 0, 0.075, 650);
+ playSoftTone(230, 165, 0.14, 0.1, 0.075, 580);
 }
 
 function playEndSfx(isWin) {
  if (isWin) {
-  playSoftTone(392, 392, 0.1, 0, 0.09, 800);
-  playSoftTone(493.88, 493.88, 0.1, 0.1, 0.09, 850);
-  playSoftTone(587.33, 659.25, 0.2, 0.2, 0.1, 900);
+  playSoftTone(392, 392, 0.1, 0, 0.085, 800);
+  playSoftTone(493.88, 493.88, 0.1, 0.1, 0.085, 850);
+  playSoftTone(587.33, 659.25, 0.2, 0.2, 0.095, 900);
  } else {
   playSoftTone(330, 260, 0.14, 0, 0.08, 650);
   playSoftTone(260, 170, 0.22, 0.15, 0.08, 550);
@@ -370,18 +396,18 @@ function playEndSfx(isWin) {
 function speakTease(words, fallbackType = "wrong") {
  if (isMuted) return;
 
- const playFallbackTease = () => {
+ const playFallbackTone = () => {
   if (fallbackType === "correct") {
-   playSoftTone(440, 580, 0.11, 0, 0.1, 880);
-   playSoftTone(580, 660, 0.14, 0.12, 0.1, 920);
+   playSoftTone(440, 560, 0.1, 0, 0.08, 820);
+   playSoftTone(560, 640, 0.12, 0.11, 0.08, 860);
   } else {
-   playSoftTone(350, 220, 0.13, 0, 0.1, 680);
-   playSoftTone(220, 145, 0.2, 0.14, 0.1, 600);
+   playSoftTone(340, 220, 0.12, 0, 0.08, 650);
+   playSoftTone(220, 150, 0.16, 0.13, 0.08, 580);
   }
  };
 
  if (!("speechSynthesis" in window)) {
-  playFallbackTease();
+  playFallbackTone();
   return;
  }
 
@@ -400,7 +426,7 @@ function speakTease(words, fallbackType = "wrong") {
   } else {
    utter.lang = "th-TH";
   }
-  utter.rate = 0.92;
+  utter.rate = 0.88;
   utter.pitch = 1.0;
   utter.volume = 1.0;
 
@@ -417,7 +443,7 @@ function speakTease(words, fallbackType = "wrong") {
   utter.onend = restore;
   utter.onerror = () => {
    restore();
-   playFallbackTease();
+   playFallbackTone();
   };
 
   setTimeout(() => {
@@ -425,24 +451,24 @@ function speakTease(words, fallbackType = "wrong") {
     window.speechSynthesis.speak(utter);
    } catch (e) {
     restore();
-    playFallbackTease();
+    playFallbackTone();
    }
-  }, 160);
+  }, 180);
  } catch (e) {
-  playFallbackTease();
+  playFallbackTone();
  }
 }
 
 function playCorrectVoice() {
- duckBgmBriefly(1050);
+ duckBgmBriefly(1200);
  playMatchSfx();
- speakTease(["เยี่ยมมาก", "เก่งเกิน", "สุดยอดเลย", "ถูกเฉย"], "correct");
+ speakTease(CORRECT_TEASE_LINES, "correct");
 }
 
 function playWrongVoice() {
- duckBgmBriefly(1200);
+ duckBgmBriefly(1350);
  playWrongSfx();
- speakTease(["โอ๊โอ๋", "กากจัด", "มั่วป่ะเนี่ย", "เอาใหม่ดิ๊"], "wrong");
+ speakTease(WRONG_TEASE_LINES, "wrong");
 }
 
 function showSection(id) {

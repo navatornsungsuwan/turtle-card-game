@@ -1,3 +1,261 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เกมจับผิดภาพกลุ่มเต่าง่อย</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;
+ font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#fff;
+ background:linear-gradient(135deg,#173d62,#267e80);
+ text-align:center;padding:16px;
+}
+.panel{
+ width:min(920px,100%);margin:14px auto;
+ padding:24px;background:#ffffff18;
+ border:1px solid #ffffff30;border-radius:24px;
+ box-shadow:0 12px 35px #001a2c55;
+ backdrop-filter:blur(6px);
+}
+h1{font-size:clamp(24px,5vw,38px);margin:8px 0}
+h2{font-size:clamp(20px,4vw,28px);margin:8px 0}
+p{line-height:1.6}
+button{
+ border:0;border-radius:14px;padding:13px 22px;
+ font-size:18px;font-weight:bold;cursor:pointer;
+ margin:6px;transition:.15s;
+}
+button:hover{transform:translateY(-2px);filter:brightness(1.05)}
+button:active{transform:translateY(0)}
+.start{background:#ffda52;color:#513600;font-size:20px;padding:14px 32px}
+.easy{background:#70e0a0;color:#12482d;min-width:140px}
+.normal{background:#ffd16b;color:#634000;min-width:140px}
+.hard{background:#ff8585;color:#6c1717;min-width:140px}
+.secondary{background:#ffffff28;color:#fff;font-size:15px;padding:10px 18px}
+#cover{
+ width:auto;max-width:85%;max-height:280px;object-fit:contain;
+ border-radius:18px;background:#ffffff15;margin:10px auto;display:block;
+}
+#game,#modes,#result{display:none}
+.info{
+ display:flex;justify-content:center;
+ flex-wrap:wrap;gap:10px;margin:12px 0;
+ font-size:17px;font-weight:bold;
+}
+.info span{
+ background:#ffffff22;padding:8px 14px;
+ border-radius:12px;border:1px solid #ffffff25;
+}
+.info span.warning{background:#ff5252aa;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+#cards{
+ display:grid;gap:10px;margin:16px auto;
+ max-width:720px;
+}
+.card{
+ background:linear-gradient(145deg,#ffe17a,#ffb936);
+ color:#674000;aspect-ratio:1/1;
+ border-radius:14px;display:flex;
+ justify-content:center;align-items:center;
+ font-size:clamp(24px,5vw,42px);
+ cursor:pointer;box-shadow:0 5px #b57c21;
+ user-select:none;overflow:hidden;
+ position:relative;padding:8%;
+}
+.card:hover:not(.open):not(.done){filter:brightness(1.04)}
+
+.card img{
+ max-width:88%;max-height:88%;
+ width:auto;height:auto;
+ object-fit:contain;
+ display:none;pointer-events:none;
+ border-radius:10px;
+ margin:auto;
+}
+.card.open.has-img img,.card.done.has-img img{display:block}
+.card.open .back-icon,.card.done .back-icon{display:none}
+.card.done{
+ opacity:.82;cursor:default;
+ box-shadow:0 0 0 3px #70e0a0;
+}
+.card-missing{
+ display:none;font-size:12px;line-height:1.25;
+ word-break:break-word;text-align:center;
+}
+.card.open.no-img .card-missing,.card.done.no-img .card-missing{display:block}
+
+.note{color:#e5f5ff;font-size:14px}
+.mode-grid{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:16px 0}
+
+.history-box{
+ margin-top:18px;padding:14px;
+ background:#00000026;border:1px solid #ffffff26;
+ border-radius:16px;text-align:left;
+}
+.history-header{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:8px;flex-wrap:wrap;margin-bottom:10px;
+}
+.history-header h3{margin:0;font-size:17px}
+.history-list{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto}
+.history-item{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:10px;flex-wrap:wrap;
+ background:#ffffff14;padding:8px 12px;border-radius:10px;font-size:14px;
+}
+.badge-win{color:#7ef2b0;font-weight:bold}
+.badge-lose{color:#ff9c9c;font-weight:bold}
+
+@media(max-width:560px){
+ body{padding:8px}
+ .panel{padding:14px 10px;margin:8px auto;border-radius:18px}
+ #cards{gap:6px}
+ .card{padding:6%}
+ .card,.card img{border-radius:10px}
+ .info{font-size:15px;gap:6px}
+ .info span{padding:6px 10px}
+}
+</style>
+</head>
+<body>
+
+<audio id="bgmHome" src="1.mp3" loop preload="auto"></audio>
+<audio id="bgmGame" src="2.mp3" loop preload="auto"></audio>
+
+<section class="panel" id="home">
+ <h1>🐢 เกมจับผิดภาพกลุ่มเต่าง่อย 🐢</h1>
+ <p>ยินดีต้อนรับสู่เกมจับคู่สัตว์สุดกวน!</p>
+ <img id="cover" src="1.jpg" alt="รูปกลุ่มเพื่อน" onerror="this.style.display='none'">
+ <p>เปิดไพ่จับคู่สัตว์ให้ครบ <b>ภายใน 3 นาที!</b></p>
+ <button class="start" onclick="showModes()">▶ START</button>
+ <br>
+ <button class="secondary" id="musicBtn" onclick="toggleMute()">🔊 เสียงเพลง: เปิด</button>
+ <p class="note">ผลงานเกมของกลุ่มเต่าง่อย • รองรับทั้งมือถือและคอมพิวเตอร์</p>
+ <div class="history-box" data-history-container></div>
+</section>
+
+<section class="panel" id="modes">
+ <h2>เลือกระดับความยาก</h2>
+ <p>จับเวลา <b>03:00 นาที</b> ทุกระดับ</p>
+ <div class="mode-grid">
+  <button class="easy" onclick="startGame(6,'EASY')">EASY (ง่าย)<br><small>6 คู่ • 12 ใบ</small></button>
+  <button class="normal" onclick="startGame(10,'NORMAL')">NORMAL (กลาง)<br><small>10 คู่ • 20 ใบ</small></button>
+  <button class="hard" onclick="startGame(15,'HARD')">HARD (ยาก)<br><small>15 คู่ • 30 ใบ</small></button>
+ </div>
+ <button class="secondary" onclick="goHome()">กลับหน้าปก</button>
+ <div class="history-box" data-history-container></div>
+</section>
+
+<section class="panel" id="game">
+ <h2 id="modeTitle">🐼 จับคู่สัตว์สุดกวน 🐸</h2>
+ <div class="info">
+  <span id="timeBox">⏱ เวลา <b id="time">03:00</b></span>
+  <span>🃏 คู่ <b id="pairs">0</b>/<b id="total">6</b></span>
+  <span>⭐ คะแนน <b id="score">0</b></span>
+ </div>
+ <div id="cards"></div>
+ <div style="margin-top:10px">
+  <button class="secondary" onclick="goModes()">เปลี่ยนโหมด</button>
+  <button class="secondary" id="musicBtnGame" onclick="toggleMute()">🔊 เสียงเพลง: เปิด</button>
+ </div>
+</section>
+
+<section class="panel" id="result">
+ <h2 id="resultTitle">จบเกม!</h2>
+ <p id="resultText" style="font-size:19px"></p>
+ <button class="start" onclick="goModes()">เล่นอีกครั้ง</button>
+ <button class="secondary" onclick="goHome()">กลับหน้าปก</button>
+ <div class="history-box" data-history-container></div>
+</section>
+
+<script>
+const ANIMAL_FOLDER = "animals";
+
+const animalFiles = [
+ "01_buffalo_sunglasses.png",
+ "02_dog_pointing.png",
+ "03_cat_arms_up.png",
+ "04_capybara_angry.png",
+ "05_duck_sunglasses.png",
+ "06_cat_sunglasses.png",
+ "07_monkey_yes.png",
+ "08_cow.png",
+ "09_otter_attitude.png",
+ "10_raccoon_grrr.png",
+ "11_tiger_roar.png",
+ "12_goat_smug.png",
+ "13_goose_wings.png",
+ "14_hamster_knife.png",
+ "15_dog_omg.png",
+ "16_chimp_sunglasses.png",
+ "17_kangaroo_music.png",
+ "18_bear_wave.png",
+ "19_horse_grin.png",
+ "20_seal_haha.png",
+ "21_capybara_cool.png",
+ "22_goat_scream.png",
+ "23_otter_pleading.png",
+ "24_raccoon_yes.png",
+ "25_kangaroo_buff.png",
+ "26_duck_arms_crossed.png",
+ "27_chimp_shaka.png",
+ "28_wild_boar.png",
+ "29_cat_pointing.png",
+ "30_leopard_roar.png"
+];
+
+const CORRECT_TEASE_LINES = [
+ "เทพจัด!",
+ "เก่งเว่อร์!",
+ "แม่นมาก!",
+ "ถูกอีกแล้ว!",
+ "สุดยอด!",
+ "เซียนแล้ว!",
+ "โห! แม่นจัง!",
+ "โคตรเก่ง!",
+ "เยี่ยมเลย!",
+ "ไม่ธรรมดา!"
+];
+
+const WRONG_TEASE_LINES = [
+ "กากนะ!",
+ "กากเกิน!",
+ "ผิดอีกแล้ว!",
+ "โอ๊ย! ดูดี ๆ!",
+ "มั่วแล้ว!",
+ "พลาดแล้ว!",
+ "อ้าว! ผิดเหรอ!",
+ "ตั้งสติ!",
+ "เอาใหม่!",
+ "ไม่ใช่นะ!"
+];
+
+const imageStatusCache = {};
+
+function getAnimalSrc(filename) {
+ const folder = ANIMAL_FOLDER.replace(/^\/+|\/+$/g, "");
+ const clean = String(filename).replace(/^\/+/, "");
+ if (folder && clean.toLowerCase().startsWith(folder.toLowerCase() + "/")) {
+  return clean;
+ }
+ return folder ? `${folder}/${clean}` : clean;
+}
+
+function checkImageLoad(filename) {
+ const src = getAnimalSrc(filename);
+ if (imageStatusCache[src]) return imageStatusCache[src];
+
+ imageStatusCache[src] = new Promise((resolve) => {
+  const probe = new Image();
+  probe.onload = () => resolve({ ok: true, src });
+  probe.onerror = () => resolve({ ok: false, src });
+  probe.src = src;
+ });
+ return imageStatusCache[src];
+}
 
 let isMuted = false;
 let currentActiveBgm = "home";
@@ -11,132 +269,213 @@ let score = 0;
 let flippedCards = [];
 let lockBoard = false;
 let audioCtx = null;
+let bgmDuckTimer = null;
+let cachedThaiVoice = null;
+
+const BGM_NORMAL_VOL = 0.35;
+const BGM_DUCK_VOL = 0.03;
 
 const bgmHome = document.getElementById("bgmHome");
 const bgmGame = document.getElementById("bgmGame");
-
-bgmHome.volume = 0.45;
-bgmGame.volume = 0.45;
+bgmHome.volume = BGM_NORMAL_VOL;
+bgmGame.volume = BGM_NORMAL_VOL;
 
 bgmHome.addEventListener("error", () => {
- console.warn("โหลด 1.mp3 ไม่สำเร็จ");
+ console.warn("โหลด 1.mp3 ไม่สำเร็จ — ตรวจชื่อไฟล์และตำแหน่งไฟล์ 1.mp3");
+});
+bgmGame.addEventListener("error", () => {
+ console.warn("โหลด 2.mp3 ไม่สำเร็จ — ตรวจชื่อไฟล์และตำแหน่งไฟล์ 2.mp3");
 });
 
-bgmGame.addEventListener("error", () => {
- console.warn("โหลด 2.mp3 ไม่สำเร็จ");
-});
+function pickThaiVoice() {
+ if (!("speechSynthesis" in window)) return null;
+ const voices = window.speechSynthesis.getVoices() || [];
+ if (!voices.length) return cachedThaiVoice;
+ const thVoices = voices.filter(v => String(v.lang || "").toLowerCase().startsWith("th"));
+ if (!thVoices.length) return null;
+ const preferred = thVoices.find(v => /premwadee|niwat|achara|pattara|thai|google/i.test(`${v.name} ${v.voiceURI}`));
+ cachedThaiVoice = preferred || thVoices[0];
+ return cachedThaiVoice;
+}
+
+if ("speechSynthesis" in window) {
+ pickThaiVoice();
+ window.speechSynthesis.onvoiceschanged = () => {
+  pickThaiVoice();
+ };
+}
 
 function getAudioContext() {
  if (isMuted) return null;
  const Ctx = window.AudioContext || window.webkitAudioContext;
  if (!Ctx) return null;
-
  if (!audioCtx) audioCtx = new Ctx();
-
  if (audioCtx.state === "suspended") {
   audioCtx.resume().catch(() => {});
  }
-
  return audioCtx;
 }
 
-function playTone(freq, duration, type = "sine", delay = 0, gainPeak = 0.14) {
+function duckBgmBriefly(ms = 1300) {
+ if (isMuted) return;
+ clearTimeout(bgmDuckTimer);
+ bgmHome.volume = BGM_DUCK_VOL;
+ bgmGame.volume = BGM_DUCK_VOL;
+ bgmDuckTimer = setTimeout(() => {
+  bgmHome.volume = isMuted ? 0 : BGM_NORMAL_VOL;
+  bgmGame.volume = isMuted ? 0 : BGM_NORMAL_VOL;
+ }, ms);
+}
+
+function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.085, cutoffHz = 780) {
  const ctx = getAudioContext();
  if (!ctx) return;
 
- const startTime = ctx.currentTime + delay;
+ const dur = Math.max(0.04, Math.min(0.55, Number(duration) || 0.12));
+ const t0 = ctx.currentTime + Math.max(0, Number(delay) || 0);
+ const t1 = t0 + dur;
+
  const osc = ctx.createOscillator();
+ const filter = ctx.createBiquadFilter();
  const gain = ctx.createGain();
 
- osc.type = type;
- osc.frequency.setValueAtTime(freq, startTime);
+ osc.type = "sine";
+ const fStart = Math.max(115, Math.min(650, startFreq));
+ const fEnd = Math.max(115, Math.min(650, endFreq != null ? endFreq : fStart));
 
- gain.gain.setValueAtTime(0.001, startTime);
- gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.015);
- gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+ osc.frequency.setValueAtTime(fStart, t0);
+ if (fEnd !== fStart) {
+  osc.frequency.linearRampToValueAtTime(fEnd, t1);
+ }
 
- osc.connect(gain);
+ filter.type = "lowpass";
+ filter.frequency.setValueAtTime(Math.max(300, Math.min(1100, cutoffHz)), t0);
+ filter.Q.setValueAtTime(0.6, t0);
+
+ const safePeak = Math.max(0.01, Math.min(0.12, peakGain));
+ const attackEnd = t0 + Math.min(0.025, dur * 0.25);
+
+ gain.gain.setValueAtTime(0, t0);
+ gain.gain.linearRampToValueAtTime(safePeak, attackEnd);
+ gain.gain.linearRampToValueAtTime(0, t1);
+
+ osc.connect(filter);
+ filter.connect(gain);
  gain.connect(ctx.destination);
 
- osc.start(startTime);
- osc.stop(startTime + duration + 0.02);
+ osc.start(t0);
+ osc.stop(t1 + 0.03);
 }
 
 function playFlipSfx() {
- playTone(520, 0.08, "triangle", 0, 0.12);
+ playSoftTone(360, 450, 0.07, 0, 0.065, 720);
 }
 
 function playMatchSfx() {
- playTone(587.33, 0.12, "triangle", 0, 0.15);
- playTone(783.99, 0.18, "triangle", 0.1, 0.16);
+ playSoftTone(392, 392, 0.08, 0, 0.075, 780);
+ playSoftTone(493.88, 493.88, 0.08, 0.08, 0.075, 820);
+ playSoftTone(587.33, 620, 0.11, 0.16, 0.08, 860);
 }
 
 function playWrongSfx() {
- playTone(240, 0.14, "sawtooth", 0, 0.11);
- playTone(180, 0.2, "sawtooth", 0.12, 0.11);
+ playSoftTone(310, 230, 0.1, 0, 0.075, 650);
+ playSoftTone(230, 165, 0.14, 0.1, 0.075, 580);
 }
 
 function playEndSfx(isWin) {
  if (isWin) {
-  playTone(523.25, 0.13, "triangle", 0, 0.15);
-  playTone(659.25, 0.13, "triangle", 0.12, 0.15);
-  playTone(783.99, 0.24, "triangle", 0.24, 0.16);
+  playSoftTone(392, 392, 0.1, 0, 0.085, 800);
+  playSoftTone(493.88, 493.88, 0.1, 0.1, 0.085, 850);
+  playSoftTone(587.33, 659.25, 0.2, 0.2, 0.095, 900);
  } else {
-  playTone(330, 0.18, "sine", 0, 0.13);
-  playTone(261.63, 0.28, "sine", 0.18, 0.13);
+  playSoftTone(330, 260, 0.14, 0, 0.08, 650);
+  playSoftTone(260, 170, 0.22, 0.15, 0.08, 550);
  }
 }
 
-function speakThai(wordsList) {
- if (isMuted || !("speechSynthesis" in window)) return;
+function speakTease(words, fallbackType = "wrong") {
+ if (isMuted) return;
 
- const word = wordsList[Math.floor(Math.random() * wordsList.length)];
-
- window.speechSynthesis.cancel();
-
- const msg = new SpeechSynthesisUtterance(word);
- msg.lang = "th-TH";
- msg.rate = 1.1;
- msg.pitch = 1.15;
- msg.volume = 1.0;
-
- msg.onstart = () => {
-  bgmGame.volume = 0.12;
+ const playFallbackTone = () => {
+  if (fallbackType === "correct") {
+   playSoftTone(440, 560, 0.1, 0, 0.08, 820);
+   playSoftTone(560, 640, 0.12, 0.11, 0.08, 860);
+  } else {
+   playSoftTone(340, 220, 0.12, 0, 0.08, 650);
+   playSoftTone(220, 150, 0.16, 0.13, 0.08, 580);
+  }
  };
 
- msg.onend = () => {
-  bgmGame.volume = isMuted ? 0 : 0.45;
- };
+ if (!("speechSynthesis" in window)) {
+  playFallbackTone();
+  return;
+ }
 
- msg.onerror = () => {
-  bgmGame.volume = isMuted ? 0 : 0.45;
- };
+ try {
+  if (typeof window.speechSynthesis.resume === "function") {
+   window.speechSynthesis.resume();
+  }
+  window.speechSynthesis.cancel();
 
- window.speechSynthesis.speak(msg);
+  const voice = pickThaiVoice();
+  const phrase = words[Math.floor(Math.random() * words.length)];
+  const utter = new SpeechSynthesisUtterance(phrase);
+  if (voice) {
+   utter.voice = voice;
+   utter.lang = voice.lang || "th-TH";
+  } else {
+   utter.lang = "th-TH";
+  }
+  utter.rate = 0.88;
+  utter.pitch = 1.0;
+  utter.volume = 1.0;
+
+  const restore = () => {
+   clearTimeout(bgmDuckTimer);
+   bgmHome.volume = isMuted ? 0 : BGM_NORMAL_VOL;
+   bgmGame.volume = isMuted ? 0 : BGM_NORMAL_VOL;
+  };
+
+  utter.onstart = () => {
+   bgmHome.volume = BGM_DUCK_VOL;
+   bgmGame.volume = BGM_DUCK_VOL;
+  };
+  utter.onend = restore;
+  utter.onerror = () => {
+   restore();
+   playFallbackTone();
+  };
+
+  setTimeout(() => {
+   try {
+    window.speechSynthesis.speak(utter);
+   } catch (e) {
+    restore();
+    playFallbackTone();
+   }
+  }, 180);
+ } catch (e) {
+  playFallbackTone();
+ }
 }
 
 function playCorrectVoice() {
+ duckBgmBriefly(1200);
  playMatchSfx();
-
- speakThai([
-  "เยี่ยม!",
-  "เยี่ยมมาก!",
-  "เก่งเกิน!",
-  "สุดยอดไปเลย!",
-  "ถูกต้องนะค้าบ!"
- ]);
+ speakTease(CORRECT_TEASE_LINES, "correct");
 }
 
 function playWrongVoice() {
+ duckBgmBriefly(1350);
  playWrongSfx();
+ speakTease(WRONG_TEASE_LINES, "wrong");
+}
 
- speakThai([
-  "กากว่ะ!",
-  "ได้หรอ!",
-  "มั่วป่ะเนี่ย!",
-  "เอาใหม่ดิ๊!",
-  "ยังไม่ถูกนะ!"
- ]);
+function showSection(id) {
+ ["home", "modes", "game", "result"].forEach(sec => {
+  document.getElementById(sec).style.display = (sec === id) ? "block" : "none";
+ });
+ renderHistory();
 }
 
 function updateMusicButtons() {
@@ -147,16 +486,12 @@ function updateMusicButtons() {
 
 function toggleMute() {
  isMuted = !isMuted;
-
  bgmHome.muted = isMuted;
  bgmGame.muted = isMuted;
-
  if (isMuted && "speechSynthesis" in window) {
-  window.speechSynthesis.cancel();
+  try { window.speechSynthesis.cancel(); } catch (e) {}
  }
-
  updateMusicButtons();
-
  if (!isMuted) {
   tryPlayCurrentBgm(true);
  }
@@ -164,30 +499,31 @@ function toggleMute() {
 
 function tryPlayCurrentBgm(forceRestart = false) {
  if (isMuted) return;
-
  const target = currentActiveBgm === "game" ? bgmGame : bgmHome;
  const other = currentActiveBgm === "game" ? bgmHome : bgmGame;
-
  other.pause();
-
- if (forceRestart) target.currentTime = 0;
-
+ if (forceRestart) {
+  target.currentTime = 0;
+ }
  target.play().then(() => {
   bgmUnlocked = true;
  }).catch(() => {});
 }
 
 function playBgm(audioEl) {
- currentActiveBgm = audioEl === bgmGame ? "game" : "home";
+ currentActiveBgm = (audioEl === bgmGame) ? "game" : "home";
  tryPlayCurrentBgm(true);
 }
 
 function unlockAudioOnFirstGesture() {
  if (!isMuted) {
   getAudioContext();
+  pickThaiVoice();
+  if ("speechSynthesis" in window && typeof window.speechSynthesis.resume === "function") {
+   try { window.speechSynthesis.resume(); } catch (e) {}
+  }
   tryPlayCurrentBgm(false);
  }
-
  if (bgmUnlocked) {
   document.removeEventListener("pointerdown", unlockAudioOnFirstGesture);
   document.removeEventListener("keydown", unlockAudioOnFirstGesture);
@@ -196,7 +532,254 @@ function unlockAudioOnFirstGesture() {
 
 document.addEventListener("pointerdown", unlockAudioOnFirstGesture, { passive: true });
 document.addEventListener("keydown", unlockAudioOnFirstGesture, { passive: true });
-
 window.addEventListener("DOMContentLoaded", () => {
  tryPlayCurrentBgm(true);
 });
+
+function goHome() {
+ clearInterval(timer);
+ showSection("home");
+ playBgm(bgmHome);
+}
+
+function showModes() {
+ getAudioContext();
+ playFlipSfx();
+ playBgm(bgmHome);
+ showSection("modes");
+}
+
+function goModes() {
+ clearInterval(timer);
+ showSection("modes");
+ playBgm(bgmHome);
+}
+
+function startGame(pairs, modeName) {
+ getAudioContext();
+ playFlipSfx();
+ totalPairs = pairs;
+ currentModeName = modeName;
+ matchedPairs = 0;
+ score = 0;
+ timeLeft = 180;
+ flippedCards = [];
+ lockBoard = false;
+
+ document.getElementById("modeTitle").textContent = `🐼 โหมด ${modeName} 🐸`;
+ document.getElementById("total").textContent = totalPairs;
+ document.getElementById("pairs").textContent = matchedPairs;
+ document.getElementById("score").textContent = score;
+ document.getElementById("timeBox").classList.remove("warning");
+
+ showSection("game");
+ playBgm(bgmGame);
+ buildBoard();
+ startTimer();
+}
+
+async function buildBoard() {
+ const cardsContainer = document.getElementById("cards");
+ cardsContainer.innerHTML = "";
+
+ const cols = (totalPairs === 6) ? 4 : (totalPairs === 10) ? 5 : 6;
+ cardsContainer.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+ const shuffled = [...animalFiles].sort(() => Math.random() - 0.5).slice(0, totalPairs);
+ const deck = [...shuffled, ...shuffled].sort(() => Math.random() - 0.5);
+
+ await Promise.all(shuffled.map(file => checkImageLoad(file)));
+
+ for (const file of deck) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.dataset.animal = file;
+
+  const shortName = file.replace(/\.[^.]+$/, "").replace(/^\d+_/, "");
+  card.innerHTML = `
+   <span class="back-icon">🐢</span>
+   <img alt="${shortName}">
+   <span class="card-missing">🐾<br>${shortName}</span>
+  `;
+
+  const imgEl = card.querySelector("img");
+  const status = await checkImageLoad(file);
+
+  if (status.ok) {
+   imgEl.src = status.src;
+   card.classList.add("has-img");
+  } else {
+   imgEl.remove();
+   card.classList.add("no-img");
+  }
+
+  card.addEventListener("click", () => flipCard(card));
+  cardsContainer.appendChild(card);
+ }
+}
+
+function flipCard(card) {
+ if (lockBoard || card.classList.contains("open") || card.classList.contains("done")) return;
+
+ getAudioContext();
+ playFlipSfx();
+ card.classList.add("open");
+ flippedCards.push(card);
+
+ if (flippedCards.length === 2) {
+  checkMatch();
+ }
+}
+
+function checkMatch() {
+ lockBoard = true;
+ const [c1, c2] = flippedCards;
+ const isMatch = c1.dataset.animal === c2.dataset.animal;
+
+ if (isMatch) {
+  c1.classList.add("done");
+  c2.classList.add("done");
+  matchedPairs++;
+  score += 100;
+  document.getElementById("pairs").textContent = matchedPairs;
+  document.getElementById("score").textContent = score;
+  playCorrectVoice();
+  flippedCards = [];
+  lockBoard = false;
+
+  if (matchedPairs === totalPairs) {
+   setTimeout(() => endGame(true), 600);
+  }
+ } else {
+  score = Math.max(0, score - 10);
+  document.getElementById("score").textContent = score;
+  playWrongVoice();
+  setTimeout(() => {
+   c1.classList.remove("open");
+   c2.classList.remove("open");
+   flippedCards = [];
+   lockBoard = false;
+  }, 800);
+ }
+}
+
+function startTimer() {
+ clearInterval(timer);
+ updateTimeDisplay();
+ timer = setInterval(() => {
+  timeLeft--;
+  updateTimeDisplay();
+  if (timeLeft <= 30) {
+   document.getElementById("timeBox").classList.add("warning");
+  }
+  if (timeLeft <= 0) {
+   endGame(false);
+  }
+ }, 1000);
+}
+
+function updateTimeDisplay() {
+ const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+ const s = String(timeLeft % 60).padStart(2, "0");
+ document.getElementById("time").textContent = `${m}:${s}`;
+}
+
+const HISTORY_KEY = "turtle_card_game_history_v1";
+
+function loadHistory() {
+ try {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  const parsed = raw ? JSON.parse(raw) : [];
+  return Array.isArray(parsed) ? parsed : [];
+ } catch (e) {
+  return [];
+ }
+}
+
+function saveHistoryEntry(entry) {
+ const list = loadHistory();
+ list.unshift(entry);
+ try {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
+ } catch (e) {}
+}
+
+function clearHistory() {
+ try {
+  localStorage.removeItem(HISTORY_KEY);
+ } catch (e) {}
+ renderHistory();
+}
+
+function renderHistory() {
+ const list = loadHistory();
+ const containers = document.querySelectorAll("[data-history-container]");
+ containers.forEach(box => {
+  if (!list.length) {
+   box.innerHTML = `
+    <div class="history-header">
+     <h3>📜 ประวัติการเล่น</h3>
+    </div>
+    <p class="note" style="margin:0">ยังไม่มีประวัติการเล่น ลองเล่นให้จบสักรอบดูครับ</p>
+   `;
+   return;
+  }
+
+  const rowsHtml = list.map(item => {
+   const statusClass = item.isWin ? "badge-win" : "badge-lose";
+   const statusText = item.isWin ? "ชนะ" : "หมดเวลา";
+   return `
+    <div class="history-item">
+     <div>
+      <span class="${statusClass}">[${statusText}]</span>
+      <b>${item.mode}</b> • จับคู่ได้ ${item.matched}/${item.total} คู่
+     </div>
+     <div>
+      <b>${item.score} คะแนน</b> • <span class="note">${item.dateText}</span>
+     </div>
+    </div>
+   `;
+  }).join("");
+
+  box.innerHTML = `
+   <div class="history-header">
+    <h3>📜 ประวัติการเล่น (${list.length} รอบล่าสุด)</h3>
+    <button type="button" class="secondary" style="margin:0;padding:6px 12px;font-size:13px" onclick="clearHistory()">ล้างประวัติ</button>
+   </div>
+   <div class="history-list">${rowsHtml}</div>
+  `;
+ });
+}
+
+function endGame(isWin) {
+ clearInterval(timer);
+ playEndSfx(isWin);
+ const bonus = isWin ? timeLeft * 5 : 0;
+ const finalScore = score + bonus;
+ const nowText = new Date().toLocaleString("th-TH", {
+  day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+ });
+
+ saveHistoryEntry({
+  mode: currentModeName,
+  isWin,
+  matched: matchedPairs,
+  total: totalPairs,
+  score: finalScore,
+  dateText: nowText
+ });
+
+ showSection("result");
+ if (isWin) {
+  document.getElementById("resultTitle").textContent = "🎉 ยินดีด้วย ชนะแล้ว! 🎉";
+  document.getElementById("resultText").innerHTML = `จับคู่ครบทั้งหมด ${totalPairs} คู่!<br>โบนัสเวลา: +${bonus} คะแนน<br><b>คะแนนรวม: ${finalScore} คะแนน</b>`;
+ } else {
+  document.getElementById("resultTitle").textContent = "⏰ หมดเวลาแล้ว! ⏰";
+  document.getElementById("resultText").innerHTML = `จับคู่ได้ ${matchedPairs}/${totalPairs} คู่<br><b>คะแนนที่ได้: ${finalScore} คะแนน</b>`;
+ }
+}
+
+renderHistory();
+</script>
+</body>
+</html>

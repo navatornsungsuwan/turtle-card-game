@@ -246,7 +246,7 @@ let audioCtx = null;
 let bgmDuckTimer = null;
 
 const BGM_NORMAL_VOL = 0.35;
-const BGM_DUCK_VOL = 0.1;
+const BGM_DUCK_VOL = 0.12;
 
 const bgmHome = document.getElementById("bgmHome");
 const bgmGame = document.getElementById("bgmGame");
@@ -282,72 +282,74 @@ function duckBgmBriefly(ms = 650) {
  }, ms);
 }
 
-function playTone(freq, duration, type = "triangle", delay = 0, gainPeak = 0.24, endFreq = null) {
+function playTone(freq, duration, type = "sine", delay = 0, gainPeak = 0.16, endFreq = null) {
  const ctx = getAudioContext();
  if (!ctx) return;
  if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
- const startTime = ctx.currentTime + delay;
- const safeEnd = Math.max(40, duration);
+ const dur = Math.max(0.03, Number(duration) || 0.1);
+ const startTime = ctx.currentTime + Math.max(0, Number(delay) || 0);
+ const endTime = startTime + dur;
+
  const osc = ctx.createOscillator();
  const gain = ctx.createGain();
 
  osc.type = type;
  osc.frequency.setValueAtTime(freq, startTime);
  if (endFreq !== null) {
-  osc.frequency.exponentialRampToValueAtTime(Math.max(45, endFreq), startTime + safeEnd);
+  osc.frequency.linearRampToValueAtTime(Math.max(80, Math.min(2000, endFreq)), endTime);
  }
 
  gain.gain.setValueAtTime(0.0001, startTime);
- gain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.018);
- gain.gain.exponentialRampToValueAtTime(0.0008, startTime + safeEnd);
+ gain.gain.linearRampToValueAtTime(Math.min(0.3, gainPeak), startTime + Math.min(0.02, dur * 0.25));
+ gain.gain.linearRampToValueAtTime(0.0001, endTime);
 
  osc.connect(gain);
  gain.connect(ctx.destination);
  osc.start(startTime);
- osc.stop(startTime + safeEnd + 0.03);
+ osc.stop(endTime + 0.02);
 }
 
 function playFlipSfx() {
- playTone(520, 0.08, "triangle", 0, 0.18, 700);
+ playTone(520, 0.08, "sine", 0, 0.14, 660);
 }
 
 function playMatchSfx() {
- playTone(587.33, 0.12, "triangle", 0, 0.24);
- playTone(783.99, 0.12, "triangle", 0.09, 0.25);
- playTone(1046.5, 0.22, "sine", 0.18, 0.25);
+ playTone(587.33, 0.11, "sine", 0, 0.18);
+ playTone(783.99, 0.11, "sine", 0.09, 0.18);
+ playTone(987.77, 0.18, "sine", 0.18, 0.18);
 }
 
 function playWrongSfx() {
- playTone(280, 0.15, "triangle", 0, 0.24, 210);
- playTone(210, 0.24, "triangle", 0.14, 0.25, 130);
+ playTone(280, 0.14, "triangle", 0, 0.18, 210);
+ playTone(210, 0.2, "triangle", 0.13, 0.18, 140);
 }
 
 function playEndSfx(isWin) {
  if (isWin) {
-  playTone(523.25, 0.13, "triangle", 0, 0.24);
-  playTone(659.25, 0.13, "triangle", 0.12, 0.24);
-  playTone(783.99, 0.14, "triangle", 0.24, 0.26);
-  playTone(1046.5, 0.3, "sine", 0.38, 0.28);
+  playTone(523.25, 0.12, "sine", 0, 0.18);
+  playTone(659.25, 0.12, "sine", 0.11, 0.18);
+  playTone(783.99, 0.13, "sine", 0.22, 0.19);
+  playTone(1046.5, 0.25, "sine", 0.34, 0.2);
  } else {
-  playTone(349.23, 0.17, "triangle", 0, 0.22, 311.13);
-  playTone(293.66, 0.19, "triangle", 0.16, 0.22, 246.94);
-  playTone(220, 0.32, "sine", 0.34, 0.22, 130.81);
+  playTone(349.23, 0.15, "sine", 0, 0.17, 311.13);
+  playTone(293.66, 0.17, "sine", 0.15, 0.17, 246.94);
+  playTone(220, 0.25, "sine", 0.31, 0.17, 165);
  }
 }
 
 function playCorrectVoice() {
- duckBgmBriefly(650);
+ duckBgmBriefly(600);
  playMatchSfx();
- playTone(660, 0.11, "triangle", 0.34, 0.26, 990);
- playTone(990, 0.18, "sine", 0.44, 0.25, 1320);
+ playTone(660, 0.1, "sine", 0.32, 0.18, 880);
+ playTone(880, 0.15, "sine", 0.42, 0.18, 1174.66);
 }
 
 function playWrongVoice() {
- duckBgmBriefly(750);
+ duckBgmBriefly(650);
  playWrongSfx();
- playTone(260, 0.16, "triangle", 0.34, 0.28, 175);
- playTone(175, 0.26, "triangle", 0.49, 0.28, 115);
+ playTone(250, 0.14, "triangle", 0.32, 0.19, 180);
+ playTone(180, 0.2, "triangle", 0.46, 0.19, 120);
 }
 
 function showSection(id) {

@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เกมจับผิดภาพกลุ่มเต่าง่อย</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;
+ font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#fff;
+ background:linear-gradient(135deg,#173d62,#267e80);
+ text-align:center;padding:16px;
+}
+.panel{
+ width:min(920px,100%);margin:14px auto;
+ padding:24px;background:#ffffff18;
+ border:1px solid #ffffff30;border-radius:24px;
+ box-shadow:0 12px 35px #001a2c55;
+ backdrop-filter:blur(6px);
+}
+h1{font-size:clamp(24px,5vw,38px);margin:8px 0}
+h2{font-size:clamp(20px,4vw,28px);margin:8px 0}
+p{line-height:1.6}
+button{
+ border:0;border-radius:14px;padding:13px 22px;
+ font-size:18px;font-weight:bold;cursor:pointer;
+ margin:6px;transition:.15s;
+}
+button:hover{transform:translateY(-2px);filter:brightness(1.05)}
+button:active{transform:translateY(0)}
+.start{background:#ffda52;color:#513600;font-size:20px;padding:14px 32px}
+.easy{background:#70e0a0;color:#12482d;min-width:140px}
+.normal{background:#ffd16b;color:#634000;min-width:140px}
+.hard{background:#ff8585;color:#6c1717;min-width:140px}
+.secondary{background:#ffffff28;color:#fff;font-size:15px;padding:10px 18px}
+#cover{
+ width:auto;max-width:85%;max-height:280px;object-fit:contain;
+ border-radius:18px;background:#ffffff15;margin:10px auto;display:block;
+}
+#game,#modes,#result{display:none}
+.info{
+ display:flex;justify-content:center;
+ flex-wrap:wrap;gap:10px;margin:12px 0;
+ font-size:17px;font-weight:bold;
+}
+.info span{
+ background:#ffffff22;padding:8px 14px;
+ border-radius:12px;border:1px solid #ffffff25;
+}
+.info span.warning{background:#ff5252aa;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+#cards{
+ display:grid;gap:10px;margin:16px auto;
+ max-width:720px;
+}
+.card{
+ background:linear-gradient(145deg,#ffe17a,#ffb936);
+ color:#674000;aspect-ratio:1/1;
+ border-radius:14px;display:flex;
+ justify-content:center;align-items:center;
+ font-size:clamp(24px,5vw,42px);
+ cursor:pointer;box-shadow:0 5px #b57c21;
+ user-select:none;overflow:hidden;
+ position:relative;padding:8%;
+ transition:transform .18s ease;
+}
+.card:hover:not(.open):not(.done){transform:scale(1.03)}
+
+.card img{
+ max-width:88%;max-height:88%;
+ width:auto;height:auto;
+ object-fit:contain;
+ display:none;pointer-events:none;
+ border-radius:10px;
+ margin:auto;
+}
+.card.open,.card.done{
+ background:#fff;box-shadow:0 4px #b9c9d4;
+}
+.card.open img,.card.done img{display:block}
+.card.open .back-icon,.card.done .back-icon{display:none}
+.card.done{
+ opacity:.72;cursor:default;
+ box-shadow:0 0 0 3px #70e0a0;
+}
+.note{color:#e5f5ff;font-size:14px}
+.mode-grid{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:16px 0}
+
+@media(max-width:560px){
+ body{padding:8px}
+ .panel{padding:14px 10px;margin:8px auto;border-radius:18px}
+ #cards{gap:6px}
+ .card{padding:6%}
+ .card,.card img{border-radius:10px}
+ .info{font-size:15px;gap:6px}
+ .info span{padding:6px 10px}
+}
+</style>
+</head>
+<body>
+
+<audio id="bgmHome" src="1.mp3" loop preload="auto"></audio>
+<audio id="bgmGame" src="2.mp3" loop preload="auto"></audio>
+
+<section class="panel" id="home">
+ <h1>🐢 เกมจับผิดภาพกลุ่มเต่าง่อย 🐢</h1>
+ <p>ยินดีต้อนรับสู่เกมจับคู่สัตว์สุดกวน!</p>
+ <img id="cover" src="1.jpg" alt="รูปกลุ่มเพื่อน" onerror="this.style.display='none'">
+ <p>เปิดไพ่จับคู่สัตว์ให้ครบ <b>ภายใน 3 นาที!</b></p>
+ <button class="start" onclick="showModes()">▶ START</button>
+ <br>
+ <button class="secondary" id="musicBtn" onclick="toggleMute()">🔊 เสียงเพลง: เปิด</button>
+ <p class="note">ผลงานเกมของกลุ่มเต่าง่อย • รองรับทั้งมือถือและคอมพิวเตอร์</p>
+</section>
+
+<section class="panel" id="modes">
+ <h2>เลือกระดับความยาก</h2>
+ <p>จับเวลา <b>03:00 นาที</b> ทุกระดับ</p>
+ <div class="mode-grid">
+  <button class="easy" onclick="startGame(6,'EASY')">EASY (ง่าย)<br><small>6 คู่ • 12 ใบ</small></button>
+  <button class="normal" onclick="startGame(10,'NORMAL')">NORMAL (กลาง)<br><small>10 คู่ • 20 ใบ</small></button>
+  <button class="hard" onclick="startGame(15,'HARD')">HARD (ยาก)<br><small>15 คู่ • 30 ใบ</small></button>
+ </div>
+ <button class="secondary" onclick="goHome()">กลับหน้าปก</button>
+</section>
+
+<section class="panel" id="game">
+ <h2 id="modeTitle">🐼 จับคู่สัตว์สุดกวน 🐸</h2>
+ <div class="info">
+  <span id="timeBox">⏱ เวลา <b id="time">03:00</b></span>
+  <span>🃏 คู่ <b id="pairs">0</b>/<b id="total">6</b></span>
+  <span>⭐ คะแนน <b id="score">0</b></span>
+ </div>
+ <div id="cards"></div>
+ <div style="margin-top:10px">
+  <button class="secondary" onclick="goModes()">เปลี่ยนโหมด</button>
+  <button class="secondary" id="musicBtnGame" onclick="toggleMute()">🔊 เสียงเพลง: เปิด</button>
+ </div>
+</section>
+
+<section class="panel" id="result">
+ <h2 id="resultTitle">จบเกม!</h2>
+ <p id="resultText" style="font-size:19px"></p>
+ <button class="start" onclick="goModes()">เล่นอีกครั้ง</button>
+ <button class="secondary" onclick="goHome()">กลับหน้าปก</button>
+</section>
+
+<script>
+const animalFiles = [
+ "01_buffalo_sunglasses.png",
+ "02_dog_pointing.png",
+ "03_cat_arms_up.png",
+ "04_capybara_angry.png",
+ "05_duck_sunglasses.png",
+ "06_cat_sunglasses.png",
+ "07_monkey_yes.png",
+ "08_cow.png",
+ "09_otter_attitude.png",
+ "10_raccoon_grrr.png",
+ "11_tiger_roar.png",
+ "12_goat_smug.png",
+ "13_goose_wings.png",
+ "14_hamster_knife.png",
+ "15_dog_omg.png",
+ "16_chimp_sunglasses.png",
+ "17_kangaroo_music.png",
+ "18_bear_wave.png",
+ "19_horse_grin.png",
+ "20_seal_haha.png",
+ "21_capybara_cool.png",
+ "22_goat_scream.png",
+ "23_otter_pleading.png",
+ "24_raccoon_yes.png",
+ "25_kangaroo_buff.png",
+ "26_duck_arms_crossed.png",
+ "27_chimp_shaka.png",
+ "28_wild_boar.png",
+ "29_cat_pointing.png",
+ "30_leopard_roar.png"
+];
+
+const cleanedImageCache = {};
+
+function getCleanedCardImage(filename) {
+ if (cleanedImageCache[filename]) return Promise.resolve(cleanedImageCache[filename]);
+ return new Promise((resolve) => {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+   try {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    const colorBins = {};
+    let bestBin = null, maxCount = 0;
+    for (let y = 10; y < h - 10; y++) {
+     for (let x = 10; x < w - 10; x++) {
+      const i = (y * w + x) * 4;
+      const r = d[i], g = d[i+1], b = d[i+2];
+      if (r > 236 && g > 236 && b > 236) continue;
+      if (r < 135 && g < 135 && b < 135) continue;
+      const key = `${r>>3},${g>>3},${b>>3}`;
+      colorBins[key] = (colorBins[key] || 0) + 1;
+      if (colorBins[key] > maxCount) {
+       maxCount = colorBins[key];
+       bestBin = [r, g, b];
+      }
+     }
+    }
+    const bg = bestBin || [255, 240, 200];
+
+    const isFg = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) {
+     const i = p * 4;
+     const dist = Math.hypot(d[i] - bg[0], d[i+1] - bg[1], d[i+2] - bg[2]);
+     if (dist > 34) isFg[p] = 1;
+    }
+
+    const visited = new Uint8Array(w * h);
+    const components = [];
+    let mainCompIdx = 0, mainCompLen = 0;
+
+    for (let y = 0; y < h; y++) {
+     for (let x = 0; x < w; x++) {
+      const start = y * w + x;
+      if (isFg[start] && !visited[start]) {
+       const pts = [];
+       const queue = [start];
+       visited[start] = 1;
+       let head = 0;
+       let touchesEdge = false;
+       while (head < queue.length) {
+        const cur = queue[head++];
+        pts.push(cur);
+        const cy = (cur / w) | 0, cx = cur % w;
+        if (cx <= 2 || cx >= w - 3 || cy <= 2 || cy >= h - 3) touchesEdge = true;
+        for (let dy = -1; dy <= 1; dy++) {
+         for (let dx = -1; dx <= 1; dx++) {
+          const ny = cy + dy, nx = cx + dx;
+          if (ny >= 0 && ny < h && nx >= 0 && nx < w) {
+           const np = ny * w + nx;
+           if (isFg[np] && !visited[np]) {
+            visited[np] = 1;
+            queue.push(np);
+           }
+          }
+         }
+        }
+       }
+       if (!touchesEdge && pts.length > mainCompLen) {
+        mainCompLen = pts.length;
+        mainCompIdx = components.length;
+       }
+       components.push({ pts, touchesEdge });
+      }
+     }
+    }
+
+    components.forEach((comp, idx) => {
+     if (comp.touchesEdge && idx !== mainCompIdx) {
+      for (const p of comp.pts) {
+       const i = p * 4;
+       d[i] = bg[0]; d[i+1] = bg[1]; d[i+2] = bg[2]; d[i+3] = 255;
+      }
+     }
+    });
+
+    ctx.putImageData(imgData, 0, 0);
+    const url = canvas.toDataURL("image/png");
+    cleanedImageCache[filename] = url;
+    resolve(url);
+   } catch (e) {
+    resolve(filename);
+   }
+  };
+  img.onerror = () => resolve(filename);
+  img.src = filename;
+ });
+}
+
+let isMuted = false;
+let timer = null;
+let timeLeft = 180;
+let totalPairs = 6;
+let matchedPairs = 0;
+let score = 0;
+let flippedCards = [];
+let lockBoard = false;
+
+const bgmHome = document.getElementById("bgmHome");
+const bgmGame = document.getElementById("bgmGame");
+bgmHome.volume = 0.35;
+bgmGame.volume = 0.35;
+
+function speakThai(wordsList) {
+ if (isMuted || !("speechSynthesis" in window)) return;
+ const word = wordsList[Math.floor(Math.random() * wordsList.length)];
+ window.speechSynthesis.cancel();
+
+ const msg = new SpeechSynthesisUtterance(word);
+ msg.lang = "th-TH";
+ msg.rate = 1.1;
+ msg.pitch = 1.15;
+
+ msg.onstart = () => { bgmGame.volume = 0.12; };
+ msg.onend = () => { bgmGame.volume = 0.35; };
+ msg.onerror = () => { bgmGame.volume = 0.35; };
+
+ window.speechSynthesis.speak(msg);
+}
+
+function playCorrectVoice() {
+ speakThai(["เยี่ยม!", "เยี่ยมมาก!", "เก่งเกิน!", "สุดยอดไปเลย!", "ถูกต้องนะค้าบ!"]);
+}
+
+function playWrongVoice() {
+ speakThai(["กากว่ะ!", "ได้หรอ!", "มั่วป่ะเนี่ย!", "เอาใหม่ดิ๊!", "ยังไม่ถูกนะ!"]);
+}
+
+function showSection(id) {
+ ["home", "modes", "game", "result"].forEach(sec => {
+  document.getElementById(sec).style.display = (sec === id) ? "block" : "none";
+ });
+}
+
+function updateMusicButtons() {
+ const label = isMuted ? "🔇 เสียงเพลง: ปิด" : "🔊 เสียงเพลง: เปิด";
+ document.getElementById("musicBtn").textContent = label;
+ document.getElementById("musicBtnGame").textContent = label;
+}
+
+function toggleMute() {
+ isMuted = !isMuted;
+ bgmHome.muted = isMuted;
+ bgmGame.muted = isMuted;
+ if (isMuted && "speechSynthesis" in window) {
+  window.speechSynthesis.cancel();
+ }
+ updateMusicButtons();
+}
+
+function playBgm(audioEl) {
+ bgmHome.pause();
+ bgmGame.pause();
+ if (!isMuted) {
+  audioEl.currentTime = 0;
+  audioEl.play().catch(() => {});
+ }
+}
+
+function goHome() {
+ clearInterval(timer);
+ showSection("home");
+ playBgm(bgmHome);
+}
+
+function showModes() {
+ playBgm(bgmHome);
+ showSection("modes");
+}
+
+function goModes() {
+ clearInterval(timer);
+ showSection("modes");
+ playBgm(bgmHome);
+}
+
+function startGame(pairs, modeName) {
+ totalPairs = pairs;
+ matchedPairs = 0;
+ score = 0;
+ timeLeft = 180;
+ flippedCards = [];
+ lockBoard = false;
+
+ document.getElementById("modeTitle").textContent = `🐼 โหมด ${modeName} 🐸`;
+ document.getElementById("total").textContent = totalPairs;
+ document.getElementById("pairs").textContent = matchedPairs;
+ document.getElementById("score").textContent = score;
+ document.getElementById("timeBox").classList.remove("warning");
+
+ showSection("game");
+ playBgm(bgmGame);
+ buildBoard();
+ startTimer();
+}
+
+function buildBoard() {
+ const cardsContainer = document.getElementById("cards");
+ cardsContainer.innerHTML = "";
+
+ const cols = (totalPairs === 6) ? 4 : (totalPairs === 10) ? 5 : 6;
+ cardsContainer.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+ const shuffled = [...animalFiles].sort(() => Math.random() - 0.5).slice(0, totalPairs);
+ const deck = [...shuffled, ...shuffled].sort(() => Math.random() - 0.5);
+
+ deck.forEach(file => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.dataset.animal = file;
+  card.innerHTML = `<span class="back-icon">🐢</span><img alt="สัตว์สุดกวน">`;
+  const imgEl = card.querySelector("img");
+  getCleanedCardImage(file).then(cleanSrc => { imgEl.src = cleanSrc; });
+  card.addEventListener("click", () => flipCard(card));
+  cardsContainer.appendChild(card);
+ });
+}
+
+function flipCard(card) {
+ if (lockBoard || card.classList.contains("open") || card.classList.contains("done")) return;
+
+ card.classList.add("open");
+ flippedCards.push(card);
+
+ if (flippedCards.length === 2) {
+  checkMatch();
+ }
+}
+
+function checkMatch() {
+ lockBoard = true;
+ const [c1, c2] = flippedCards;
+ const isMatch = c1.dataset.animal === c2.dataset.animal;
+
+ if (isMatch) {
+  c1.classList.add("done");
+  c2.classList.add("done");
+  matchedPairs++;
+  score += 100;
+  document.getElementById("pairs").textContent = matchedPairs;
+  document.getElementById("score").textContent = score;
+  playCorrectVoice();
+  flippedCards = [];
+  lockBoard = false;
+
+  if (matchedPairs === totalPairs) {
+   setTimeout(() => endGame(true), 600);
+  }
+ } else {
+  score = Math.max(0, score - 10);
+  document.getElementById("score").textContent = score;
+  playWrongVoice();
+  setTimeout(() => {
+   c1.classList.remove("open");
+   c2.classList.remove("open");
+   flippedCards = [];
+   lockBoard = false;
+  }, 800);
+ }
+}
+
+function startTimer() {
+ clearInterval(timer);
+ updateTimeDisplay();
+ timer = setInterval(() => {
+  timeLeft--;
+  updateTimeDisplay();
+  if (timeLeft <= 30) {
+   document.getElementById("timeBox").classList.add("warning");
+  }
+  if (timeLeft <= 0) {
+   endGame(false);
+  }
+ }, 1000);
+}
+
+function updateTimeDisplay() {
+ const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+ const s = String(timeLeft % 60).padStart(2, "0");
+ document.getElementById("time").textContent = `${m}:${s}`;
+}
+
+function endGame(isWin) {
+ clearInterval(timer);
+ showSection("result");
+ const bonus = isWin ? timeLeft * 5 : 0;
+ const finalScore = score + bonus;
+
+ if (isWin) {
+  document.getElementById("resultTitle").textContent = "🎉 ยินดีด้วย ชนะแล้ว! 🎉";
+  document.getElementById("resultText").innerHTML = `จับคู่ครบทั้งหมด ${totalPairs} คู่!<br>โบนัสเวลา: +${bonus} คะแนน<br><b>คะแนนรวม: ${finalScore} คะแนน</b>`;
+ } else {
+  document.getElementById("resultTitle").textContent = "⏰ หมดเวลาแล้ว! ⏰";
+  document.getElementById("resultText").innerHTML = `จับคู่ได้ ${matchedPairs}/${totalPairs} คู่<br><b>คะแนนที่ได้: ${finalScore} คะแนน</b>`;
+ }
+}
+</script>
+</body>
+</html>

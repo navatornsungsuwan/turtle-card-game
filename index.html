@@ -35,8 +35,8 @@ button:active{transform:translateY(0)}
 .hard{background:#ff8585;color:#6c1717;min-width:140px}
 .secondary{background:#ffffff28;color:#fff;font-size:15px;padding:10px 18px}
 #cover{
- width:100%;max-height:340px;object-fit:contain;
- border-radius:18px;background:#ffffff15;margin:10px 0;
+ width:auto;max-width:85%;max-height:280px;object-fit:contain;
+ border-radius:18px;background:#ffffff15;margin:10px auto;display:block;
 }
 #game,#modes,#result{display:none}
 .info{
@@ -63,14 +63,19 @@ button:active{transform:translateY(0)}
  font-size:clamp(24px,5vw,42px);
  cursor:pointer;box-shadow:0 5px #b57c21;
  user-select:none;overflow:hidden;
- position:relative;padding:0;
+ position:relative;padding:8%;
  transition:transform .18s ease;
 }
 .card:hover:not(.open):not(.done){transform:scale(1.03)}
+
+/* จัดภาพบนไพ่ให้อยู่ตรงกลางพอดี ไม่ล้นกรอบ และเห็นครบทั้งตัว */
 .card img{
- width:100%;height:100%;object-fit:cover;
+ max-width:88%;max-height:88%;
+ width:auto;height:auto;
+ object-fit:contain;
  display:none;pointer-events:none;
- border-radius:14px;
+ border-radius:10px;
+ margin:auto;
 }
 .card.open,.card.done{
  background:#fff;box-shadow:0 4px #b9c9d4;
@@ -88,6 +93,7 @@ button:active{transform:translateY(0)}
  body{padding:8px}
  .panel{padding:14px 10px;margin:8px auto;border-radius:18px}
  #cards{gap:6px}
+ .card{padding:6%}
  .card,.card img{border-radius:10px}
  .info{font-size:15px;gap:6px}
  .info span{padding:6px 10px}
@@ -178,7 +184,6 @@ const animalFiles = [
 
 const cleanedImageCache = {};
 
-// ฟังก์ชันตัดเศษภาพข้างเคียงที่ล้ำเข้ามาตรงขอบ และเติมสีพื้นหลังของไพ่ใบนั้นให้เนียนเป็นสัตว์ตัวเดียว
 function getCleanedCardImage(filename) {
  if (cleanedImageCache[filename]) return Promise.resolve(cleanedImageCache[filename]);
  return new Promise((resolve) => {
@@ -194,7 +199,6 @@ function getCleanedCardImage(filename) {
     const imgData = ctx.getImageData(0, 0, w, h);
     const d = imgData.data;
 
-    // 1. หาสีพื้นหลังหลักของไพ่ใบนี้ (หลีกเลี่ยงสีขาวขอบสติกเกอร์และเส้นสีดำ)
     const colorBins = {};
     let bestBin = null, maxCount = 0;
     for (let y = 10; y < h - 10; y++) {
@@ -211,9 +215,8 @@ function getCleanedCardImage(filename) {
       }
      }
     }
-    const bg = bestBin || [255, 240, 200];
+    const bg = bestBin ||;
 
-    // 2. แยกกลุ่มพิกเซลที่ไม่ใช่สีพื้นหลัง แล้วลบกลุ่มที่ติดขอบนอก (เศษสัตว์จากไพ่ข้างๆ และขอบขาวนอกไพ่)
     const isFg = new Uint8Array(w * h);
     for (let p = 0; p < w * h; p++) {
      const i = p * 4;
@@ -233,10 +236,12 @@ function getCleanedCardImage(filename) {
        const queue = [start];
        visited[start] = 1;
        let head = 0;
+       let touchesEdge = false;
        while (head < queue.length) {
         const cur = queue[head++];
         pts.push(cur);
         const cy = (cur / w) | 0, cx = cur % w;
+        if (cx <= 2 || cx >= w - 3 || cy <= 2 || cy >= h - 3) touchesEdge = true;
         for (let dy = -1; dy <= 1; dy++) {
          for (let dx = -1; dx <= 1; dx++) {
           const ny = cy + dy, nx = cx + dx;
@@ -250,262 +255,73 @@ function getCleanedCardImage(filename) {
          }
         }
        }
-       if (pts.length > mainCompLen) {
+       if (!touchesEdge && pts.length > mainCompLen) {
         mainCompLen = pts.length;
         mainCompIdx = components.length;
        }
-       components.push(pts);
+       components.push({ pts, touchesEdge });
       }
      }
     }
 
-    components.forEach((pts, idx) => {
-     if (idx === mainCompIdx) return;
-     let touchesEdge = false;
-     for (let k = 0; k < pts.length; k++) {
-      const py = (pts[k] / w) | 0, px = pts[k] % w;
-      if (px <= 1 || px >= w - 2 || py <= 1 || py >= h - 2) {
-       touchesEdge = true;
-       break;
-      }
-     }
-     if (touchesEdge) {
-      for (let k = 0; k < pts.length; k++) {
-       const i = pts[k] * 4;
+    components.forEach((comp, idx) => {
+     if (comp.touchesEdge && idx !== mainCompIdx) {
+      for (const p of comp.pts) {
+       const i = p * 4;
        d[i] = bg[0]; d[i+1] = bg[1]; d[i+2] = bg[2]; d[i+3] = 255;
       }
      }
     });
 
-    // 3. ตัดขอบซ้าย-ขวาสุด 4px ที่อาจมีเส้นสีจากไพ่ข้างๆ เชื่อมติดมา ให้เป็นสีพื้นของไพ่ใบนี้
-    for (let y = 0; y < h; y++) {
-     for (let x of [0, 1, 2, w - 3, w - 2, w - 1]) {
-      const i = (y * w + x) * 4;
-      d[i] = bg[0]; d[i+1] = bg[1]; d[i+2] = bg[2]; d[i+3] = 255;
-     }
-    }
-
     ctx.putImageData(imgData, 0, 0);
-    const dataUrl = canvas.toDataURL("image/png");
-    cleanedImageCache[filename] = dataUrl;
-    resolve(dataUrl);
+    const url = canvas.toDataURL("image/png");
+    cleanedImageCache[filename] = url;
+    resolve(url);
    } catch (e) {
-    resolve("animals/" + filename);
+    resolve(filename);
    }
   };
-  img.onerror = () => resolve("animals/" + filename);
-  img.src = "animals/" + filename;
+  img.onerror = () => resolve(filename);
+  img.src = filename;
  });
 }
 
-const GAME_SECONDS = 180; // 3 นาที (180 วินาที)
-let first = null, second = null, lock = false;
-let found = 0, score = 0, time = GAME_SECONDS, timer = null;
-let totalPairs = 6, finished = false, isMuted = false;
+let isMuted = false;
+let timer = null;
+let timeLeft = 180;
+let totalPairs = 6;
+let matchedPairs = 0;
+let score = 0;
+let flippedCards = [];
+let lockBoard = false;
 
 const bgmHome = document.getElementById("bgmHome");
 const bgmGame = document.getElementById("bgmGame");
+bgmHome.volume = 0.35;
+bgmGame.volume = 0.35;
 
-function playAudio(type) {
- if (isMuted) return;
- try {
-  if (type === "home") {
-   bgmGame.pause(); bgmGame.currentTime = 0;
-   bgmHome.play().catch(()=>{});
-  } else if (type === "game") {
-   bgmHome.pause(); bgmHome.currentTime = 0;
-   bgmGame.play().catch(()=>{});
-  } else {
-   bgmHome.pause(); bgmGame.pause();
-  }
- } catch(e) {}
+function speakThai(wordsList) {
+ if (isMuted || !("speechSynthesis" in window)) return;
+ const word = wordsList[Math.floor(Math.random() * wordsList.length)];
+ window.speechSynthesis.cancel();
+
+ const msg = new SpeechSynthesisUtterance(word);
+ msg.lang = "th-TH";
+ msg.rate = 1.1;
+ msg.pitch = 1.15;
+
+ msg.onstart = () => { bgmGame.volume = 0.12; };
+ msg.onend = () => { bgmGame.volume = 0.35; };
+ msg.onerror = () => { bgmGame.volume = 0.35; };
+
+ window.speechSynthesis.speak(msg);
 }
 
-function toggleMute() {
- isMuted = !isMuted;
- const label = isMuted ? "🔇 เสียงเพลง: ปิด" : "🔊 เสียงเพลง: เปิด";
- document.getElementById("musicBtn").textContent = label;
- document.getElementById("musicBtnGame").textContent = label;
- if (isMuted) {
-  bgmHome.pause(); bgmGame.pause();
- } else {
-  if (document.getElementById("game").style.display === "block") playAudio("game");
-  else playAudio("home");
- }
+function playCorrectVoice() {
+ speakThai(["เยี่ยม!", "เยี่ยมมาก!", "เก่งเกิน!", "สุดยอดไปเลย!", "ถูกต้องนะค้าบ!"]);
 }
 
-function hideAll() {
- ["home","modes","game","result"].forEach(id => {
-  document.getElementById(id).style.display = "none";
- });
- clearInterval(timer);
+function playWrongVoice() {
+ speakThai(["กากว่ะ!", "ได้หรอ!", "มั่วป่ะเนี่ย!", "เอาใหม่ดิ๊!", "ยังไม่ถูกนะ!"]);
 }
 
-function goHome() {
- hideAll();
- document.getElementById("home").style.display = "block";
- playAudio("home");
-}
-
-function showModes() {
- hideAll();
- document.getElementById("modes").style.display = "block";
- playAudio("home");
-}
-
-function goModes() {
- showModes();
-}
-
-async function startGame(count, modeName) {
- hideAll();
- document.getElementById("game").style.display = "block";
- playAudio("game");
-
- totalPairs = count;
- found = 0; score = 0; time = GAME_SECONDS;
- first = null; second = null; lock = false; finished = false;
-
- document.getElementById("modeTitle").textContent = `🐼 โหมด ${modeName} (${count} คู่) 🐸`;
- document.getElementById("total").textContent = count;
- document.getElementById("pairs").textContent = 0;
- document.getElementById("score").textContent = 0;
- document.getElementById("time").textContent = "03:00";
- document.getElementById("timeBox").classList.remove("warning");
-
- // สุ่มเลือกภาพสัตว์ตามจำนวนคู่ของแต่ละโหมดจากทั้งหมด 30 ภาพ
- const shuffledPool = [...animalFiles].sort(() => Math.random() - 0.5);
- const selected = shuffledPool.slice(0, count);
- const deck = [...selected, ...selected].sort(() => Math.random() - 0.5);
-
- const board = document.getElementById("cards");
- if (count === 6) {
-  board.style.gridTemplateColumns = "repeat(4, 1fr)";
-  board.style.maxWidth = "560px";
- } else if (count === 10) {
-  board.style.gridTemplateColumns = "repeat(5, 1fr)";
-  board.style.maxWidth = "660px";
- } else {
-  board.style.gridTemplateColumns = "repeat(6, 1fr)";
-  board.style.maxWidth = "760px";
- }
- board.innerHTML = "";
-
- // เตรียมภาพที่ทำความสะอาดขอบข้างแล้ว
- const cleanedUrls = {};
- await Promise.all(selected.map(async (f) => {
-  cleanedUrls[f] = await getCleanedCardImage(f);
- }));
-
- deck.forEach(file => {
-  const card = document.createElement("div");
-  card.className = "card";
-  card.dataset.animal = file;
-
-  const back = document.createElement("span");
-  back.className = "back-icon";
-  back.textContent = "🐾";
-
-  const img = document.createElement("img");
-  img.src = cleanedUrls[file];
-  img.alt = file;
-
-  card.appendChild(back);
-  card.appendChild(img);
-  card.onclick = () => flip(card);
-  board.appendChild(card);
- });
-
- timer = setInterval(tick, 1000);
-}
-
-function flip(card) {
- if (lock || finished || card.classList.contains("open") || card.classList.contains("done")) return;
-
- card.classList.add("open");
-
- if (!first) {
-  first = card;
-  return;
- }
-
- second = card;
- lock = true;
-
- if (first.dataset.animal === second.dataset.animal) {
-  first.classList.add("done");
-  second.classList.add("done");
-  found++;
-  score += 10;
-  update();
-  first = null; second = null; lock = false;
-
-  if (found === totalPairs) {
-   finish(true);
-  }
- } else {
-  speak("โอ้โห พลาดแล้วเพื่อน");
-  setTimeout(() => {
-   if (finished) return;
-   first.classList.remove("open");
-   second.classList.remove("open");
-   first = null; second = null; lock = false;
-  }, 850);
- }
-}
-
-function update() {
- document.getElementById("pairs").textContent = found;
- document.getElementById("score").textContent = score;
-}
-
-function speak(message) {
- if ("speechSynthesis" in window) {
-  speechSynthesis.cancel();
-  const sound = new SpeechSynthesisUtterance(message);
-  sound.lang = "th-TH";
-  sound.rate = 1.15;
-  speechSynthesis.speak(sound);
- }
-}
-
-function tick() {
- if (finished) return;
- time--;
- const m = String(Math.floor(time / 60)).padStart(2, "0");
- const s = String(time % 60).padStart(2, "0");
- document.getElementById("time").textContent = m + ":" + s;
-
- if (time <= 30) {
-  document.getElementById("timeBox").classList.add("warning");
- }
- if (time <= 0) finish(false);
-}
-
-function finish(won) {
- if (finished) return;
- finished = true;
- clearInterval(timer);
- playAudio("stop");
-
- document.getElementById("game").style.display = "none";
- document.getElementById("result").style.display = "block";
-
- const timeBonus = won ? time * 2 : 0;
- const finalScore = score + timeBonus;
-
- document.getElementById("resultTitle").textContent =
-  won ? "🎉 เก่งมาก! จับคู่ครบแล้ว!" : "⏰ หมดเวลา 3 นาทีแล้ว!";
-
- document.getElementById("resultText").innerHTML =
-  `จับคู่ได้ <b>${found} / ${totalPairs}</b> คู่<br>` +
-  `คะแนนจับคู่: <b>${score}</b> คะแนน` +
-  (won ? ` + โบนัสเวลา <b>${timeBonus}</b> = <b>${finalScore}</b> คะแนน!` : "");
-
- if (won) speak("เยี่ยมมาก เก่งสุดยอด");
-}
-
-goHome();
-</script>
-</body>
-</html>

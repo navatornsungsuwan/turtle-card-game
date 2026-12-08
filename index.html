@@ -41,7 +41,7 @@ button:active{transform:translateY(0)}
 #game,#modes,#result{display:none}
 .info{
  display:flex;justify-content:center;
- flex-wrap:wrap;gap:10px;margin:12px 0;
+ flex-wrap:wrap:wrap;gap:10px;margin:12px 0;
  font-size:17px;font-weight:bold;
 }
 .info span{
@@ -246,7 +246,7 @@ let audioCtx = null;
 let bgmDuckTimer = null;
 
 const BGM_NORMAL_VOL = 0.35;
-const BGM_DUCK_VOL = 0.12;
+const BGM_DUCK_VOL = 0.1;
 
 const bgmHome = document.getElementById("bgmHome");
 const bgmGame = document.getElementById("bgmGame");
@@ -271,7 +271,7 @@ function getAudioContext() {
  return audioCtx;
 }
 
-function duckBgmBriefly(ms = 650) {
+function duckBgmBriefly(ms = 900) {
  if (isMuted) return;
  clearTimeout(bgmDuckTimer);
  bgmHome.volume = BGM_DUCK_VOL;
@@ -282,74 +282,120 @@ function duckBgmBriefly(ms = 650) {
  }, ms);
 }
 
-function playTone(freq, duration, type = "sine", delay = 0, gainPeak = 0.16, endFreq = null) {
+// เล่นโน้ตแบบกรองเสียงแหลมออกและไล่ระดับเสียงนุ่มๆ ไม่หอนแสบหู
+function playSoftTone(startFreq, endFreq, duration, delay = 0, peakGain = 0.09, cutoffHz = 820) {
  const ctx = getAudioContext();
  if (!ctx) return;
- if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
- const dur = Math.max(0.03, Number(duration) || 0.1);
- const startTime = ctx.currentTime + Math.max(0, Number(delay) || 0);
- const endTime = startTime + dur;
+ const dur = Math.max(0.04, Math.min(0.6, Number(duration) || 0.12));
+ const t0 = ctx.currentTime + Math.max(0, Number(delay) || 0);
+ const t1 = t0 + dur;
 
  const osc = ctx.createOscillator();
+ const filter = ctx.createBiquadFilter();
  const gain = ctx.createGain();
 
- osc.type = type;
- osc.frequency.setValueAtTime(freq, startTime);
- if (endFreq !== null) {
-  osc.frequency.linearRampToValueAtTime(Math.max(80, Math.min(2000, endFreq)), endTime);
+ osc.type = "sine";
+ const fStart = Math.max(110, Math.min(680, startFreq));
+ const fEnd = Math.max(110, Math.min(680, endFreq != null ? endFreq : fStart));
+
+ osc.frequency.setValueAtTime(fStart, t0);
+ if (fEnd !== fStart) {
+  osc.frequency.linearRampToValueAtTime(fEnd, t1);
  }
 
- gain.gain.setValueAtTime(0.0001, startTime);
- gain.gain.linearRampToValueAtTime(Math.min(0.3, gainPeak), startTime + Math.min(0.02, dur * 0.25));
- gain.gain.linearRampToValueAtTime(0.0001, endTime);
+ filter.type = "lowpass";
+ filter.frequency.setValueAtTime(Math.max(300, Math.min(1200, cutoffHz)), t0);
+ filter.Q.setValueAtTime(0.7, t0);
 
- osc.connect(gain);
+ const safePeak = Math.max(0.01, Math.min(0.14, peakGain));
+ const attackEnd = t0 + Math.min(0.025, dur * 0.25);
+
+ gain.gain.setValueAtTime(0, t0);
+ gain.gain.linearRampToValueAtTime(safePeak, attackEnd);
+ gain.gain.linearRampToValueAtTime(0, t1);
+
+ osc.connect(filter);
+ filter.connect(gain);
  gain.connect(ctx.destination);
- osc.start(startTime);
- osc.stop(endTime + 0.02);
+
+ osc.start(t0);
+ osc.stop(t1 + 0.03);
 }
 
 function playFlipSfx() {
- playTone(520, 0.08, "sine", 0, 0.14, 660);
+ playSoftTone(360, 460, 0.07, 0, 0.07, 750);
 }
 
 function playMatchSfx() {
- playTone(587.33, 0.11, "sine", 0, 0.18);
- playTone(783.99, 0.11, "sine", 0.09, 0.18);
- playTone(987.77, 0.18, "sine", 0.18, 0.18);
+ playSoftTone(392, 392, 0.09, 0, 0.09, 800);
+ playSoftTone(493.88, 493.88, 0.09, 0.09, 0.09, 850);
+ playSoftTone(587.33, 620, 0.14, 0.18, 0.1, 900);
 }
 
 function playWrongSfx() {
- playTone(280, 0.14, "triangle", 0, 0.18, 210);
- playTone(210, 0.2, "triangle", 0.13, 0.18, 140);
+ // โทน "โอ๊โอ๋" สไลด์ลงนุ่มๆ ไม่แหลมไม่หอน
+ playSoftTone(320, 410, 0.11, 0, 0.09, 700);
+ playSoftTone(380, 175, 0.24, 0.12, 0.1, 620);
 }
 
 function playEndSfx(isWin) {
  if (isWin) {
-  playTone(523.25, 0.12, "sine", 0, 0.18);
-  playTone(659.25, 0.12, "sine", 0.11, 0.18);
-  playTone(783.99, 0.13, "sine", 0.22, 0.19);
-  playTone(1046.5, 0.25, "sine", 0.34, 0.2);
+  playSoftTone(392, 392, 0.1, 0, 0.09, 800);
+  playSoftTone(493.88, 493.88, 0.1, 0.1, 0.09, 850);
+  playSoftTone(587.33, 659.25, 0.2, 0.2, 0.1, 900);
  } else {
-  playTone(349.23, 0.15, "sine", 0, 0.17, 311.13);
-  playTone(293.66, 0.17, "sine", 0.15, 0.17, 246.94);
-  playTone(220, 0.25, "sine", 0.31, 0.17, 165);
+  playSoftTone(330, 260, 0.14, 0, 0.08, 650);
+  playSoftTone(260, 170, 0.22, 0.15, 0.08, 550);
  }
 }
 
+function speakTease(words) {
+ if (isMuted || !("speechSynthesis" in window)) return;
+ try {
+  if (typeof window.speechSynthesis.resume === "function") {
+   window.speechSynthesis.resume();
+  }
+  window.speechSynthesis.cancel();
+  const phrase = words[Math.floor(Math.random() * words.length)];
+  const utter = new SpeechSynthesisUtterance(phrase);
+  utter.lang = "th-TH";
+  utter.rate = 1.05;
+  utter.pitch = 1.1;
+  utter.volume = 0.85;
+
+  const restore = () => {
+   bgmHome.volume = isMuted ? 0 : BGM_NORMAL_VOL;
+   bgmGame.volume = isMuted ? 0 : BGM_NORMAL_VOL;
+  };
+
+  utter.onstart = () => {
+   bgmHome.volume = BGM_DUCK_VOL;
+   bgmGame.volume = BGM_DUCK_VOL;
+  };
+  utter.onend = restore;
+  utter.onerror = restore;
+
+  setTimeout(() => {
+   try {
+    window.speechSynthesis.speak(utter);
+   } catch (e) {
+    restore();
+   }
+  }, 80);
+ } catch (e) {}
+}
+
 function playCorrectVoice() {
- duckBgmBriefly(600);
+ duckBgmBriefly(850);
  playMatchSfx();
- playTone(660, 0.1, "sine", 0.32, 0.18, 880);
- playTone(880, 0.15, "sine", 0.42, 0.18, 1174.66);
+ speakTease(["เยี่ยม!", "เก่งเกิน!", "สุดยอด!", "ถูกต้อง!"]);
 }
 
 function playWrongVoice() {
- duckBgmBriefly(650);
+ duckBgmBriefly(1000);
  playWrongSfx();
- playTone(250, 0.14, "triangle", 0.32, 0.19, 180);
- playTone(180, 0.2, "triangle", 0.46, 0.19, 120);
+ speakTease(["โอ๊โอ๋!", "กากจัด!", "มั่วป่ะเนี่ย!", "เอาใหม่ดิ๊!"]);
 }
 
 function showSection(id) {
@@ -369,6 +415,9 @@ function toggleMute() {
  isMuted = !isMuted;
  bgmHome.muted = isMuted;
  bgmGame.muted = isMuted;
+ if (isMuted && "speechSynthesis" in window) {
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+ }
  updateMusicButtons();
  if (!isMuted) {
   tryPlayCurrentBgm(true);
@@ -396,6 +445,9 @@ function playBgm(audioEl) {
 function unlockAudioOnFirstGesture() {
  if (!isMuted) {
   getAudioContext();
+  if ("speechSynthesis" in window && typeof window.speechSynthesis.resume === "function") {
+   try { window.speechSynthesis.resume(); } catch (e) {}
+  }
   tryPlayCurrentBgm(false);
  }
  if (bgmUnlocked) {

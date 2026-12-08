@@ -87,6 +87,37 @@ button:active{transform:translateY(0)}
 }
 .card.open.no-img .card-missing,.card.done.no-img .card-missing{display:block}
 
+#teaseBanner{
+ position:fixed;
+ top:22px;
+ left:50%;
+ transform:translate(-50%,-18px) scale(0.9);
+ z-index:999;
+ pointer-events:none;
+ opacity:0;
+ padding:10px 22px;
+ border-radius:999px;
+ font-size:clamp(18px,4vw,26px);
+ font-weight:bold;
+ letter-spacing:.3px;
+ box-shadow:0 10px 26px #00000055;
+ border:2px solid #ffffff70;
+ transition:opacity .18s ease,transform .22s cubic-bezier(.2,1.25,.4,1);
+ white-space:nowrap;
+}
+#teaseBanner.show{
+ opacity:1;
+ transform:translate(-50%,0) scale(1);
+}
+#teaseBanner.tease-correct{
+ background:linear-gradient(135deg,#25b869,#69e39c);
+ color:#0b3b20;
+}
+#teaseBanner.tease-wrong{
+ background:linear-gradient(135deg,#e64848,#ff8f6b);
+ color:#450b0b;
+}
+
 .note{color:#e5f5ff;font-size:14px}
 .mode-grid{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:16px 0}
 
@@ -117,10 +148,13 @@ button:active{transform:translateY(0)}
  .card,.card img{border-radius:10px}
  .info{font-size:15px;gap:6px}
  .info span{padding:6px 10px}
+ #teaseBanner{top:14px;padding:8px 18px}
 }
 </style>
 </head>
 <body>
+
+<div id="teaseBanner" role="status" aria-live="polite"></div>
 
 <audio id="bgmHome" src="1.mp3" loop preload="auto"></audio>
 <audio id="bgmGame" src="2.mp3" loop preload="auto"></audio>
@@ -177,6 +211,7 @@ const HISTORY_KEY = "turtle_card_game_history_v1";
 const INITIAL_TIME_SECONDS = 180;
 const MISMATCH_DELAY_MS = 750;
 const WIN_DELAY_MS = 550;
+const TEASE_POPUP_MS = 1200;
 
 const animalFiles = [
  "01_buffalo_sunglasses.png",
@@ -238,6 +273,26 @@ const WRONG_TEASE_LINES = [
 ];
 
 const imageStatusCache = {};
+const teaseBannerEl = document.getElementById("teaseBanner");
+let teaseHideTimer = null;
+
+function pickRandomLine(list) {
+ return list[Math.floor(Math.random() * list.length)];
+}
+
+function showTeaseBanner(text, variant = "correct") {
+ if (!teaseBannerEl) return;
+ clearTimeout(teaseHideTimer);
+ teaseBannerEl.textContent = text;
+ teaseBannerEl.classList.remove("show", "tease-correct", "tease-wrong");
+ teaseBannerEl.classList.add(variant === "correct" ? "tease-correct" : "tease-wrong");
+ void teaseBannerEl.offsetWidth;
+ teaseBannerEl.classList.add("show");
+
+ teaseHideTimer = setTimeout(() => {
+  teaseBannerEl.classList.remove("show");
+ }, TEASE_POPUP_MS);
+}
 
 function getAnimalSrc(filename) {
  const folder = ANIMAL_FOLDER.replace(/^\/+|\/+$/g, "");
@@ -405,7 +460,7 @@ class AudioController {
   }
  }
 
- speakTease(words, fallbackType = "wrong") {
+ speakTease(phrase, fallbackType = "wrong") {
   if (this.isMuted) return;
 
   const playFallback = () => {
@@ -430,7 +485,6 @@ class AudioController {
    window.speechSynthesis.cancel();
 
    const voice = this.pickThaiVoice();
-   const phrase = words[Math.floor(Math.random() * words.length)];
    const utter = new SpeechSynthesisUtterance(phrase);
    if (voice) {
     utter.voice = voice;
@@ -467,16 +521,16 @@ class AudioController {
   }
  }
 
- playCorrectFeedback() {
+ playCorrectFeedback(phrase) {
   this.duckBriefly(1200);
   this.playMatch();
-  this.speakTease(CORRECT_TEASE_LINES, "correct");
+  this.speakTease(phrase, "correct");
  }
 
- playWrongFeedback() {
+ playWrongFeedback(phrase) {
   this.duckBriefly(1350);
   this.playWrong();
-  this.speakTease(WRONG_TEASE_LINES, "wrong");
+  this.speakTease(phrase, "wrong");
  }
 
  toggleMute() {
@@ -709,12 +763,14 @@ function evaluateFlipPair(roundId) {
 
  const isMatch = c1.dataset.animal === c2.dataset.animal;
  if (isMatch) {
+  const phrase = pickRandomLine(CORRECT_TEASE_LINES);
   c1.classList.add("done");
   c2.classList.add("done");
   gameState.matchedPairs += 1;
   gameState.score += 100;
   updateHud();
-  audio.playCorrectFeedback();
+  showTeaseBanner(phrase, "correct");
+  audio.playCorrectFeedback(phrase);
 
   if (gameState.matchedPairs >= gameState.totalPairs) {
    setTimeout(() => {
@@ -726,9 +782,11 @@ function evaluateFlipPair(roundId) {
    gameState.lockBoard = false;
   }
  } else {
+  const phrase = pickRandomLine(WRONG_TEASE_LINES);
   gameState.score = Math.max(0, gameState.score - 10);
   updateHud();
-  audio.playWrongFeedback();
+  showTeaseBanner(phrase, "wrong");
+  audio.playWrongFeedback(phrase);
 
   setTimeout(() => {
    if (roundId !== gameState.roundId || gameState.isFinished) return;
